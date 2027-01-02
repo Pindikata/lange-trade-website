@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; worker-src 'self'; media-src 'self'; style-src 'unsafe-inline'; base-uri 'none'; object-src 'none'">
+<title>Lange product video</title>
+<style>html,body,video{width:100%;height:100%;margin:0;display:block;background:#03172f;object-fit:contain}</style></head>
+<body><video controls playsinline preload="metadata" aria-label="Product video"></video><script>
+'use strict'
+const inform=what=>parent.postMessage('lange-video-'+what,location.origin)
+let session
+const fallback=()=>inform('fallback')
+async function start(event){
+ if(event.source!==parent||event.origin!==location.origin||!event.data?.media||session)return
+ const {media,urls}=event.data
+ session={media,urls,key:crypto.randomUUID()}
+ const sw=navigator.serviceWorker
+ sw.addEventListener('message',e=>{
+  if(e.data===session.key&&e.ports[0])e.ports[0].postMessage(session)
+ })
+ await sw.register('./stream.js',{scope:'./',updateViaCache:'none'})
+ await sw.ready
+ if(!sw.controller)await new Promise(resolve=>sw.addEventListener('controllerchange',resolve,{once:true}))
+ const player=document.querySelector('video')
+ player.addEventListener('error',fallback,{once:true})
+ player.src='./play/'+session.key
+ inform('start')
+ player.play().catch(()=>{})
+}
+window.addEventListener('message',e=>start(e).catch(fallback))
+if(parent!==window)inform('ready')
+</script></body></html>
